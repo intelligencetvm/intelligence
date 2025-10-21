@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intelligence Tuition Academy Attendance Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .card { background-color: white; border-radius: 1rem; box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1); padding: 1.5rem; }
+        .btn-primary { background-color: #4f46e5; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; transition: background-color 0.2s; }
+        .btn-primary:hover:not(:disabled) { background-color: #4338ca; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; } 
+        .input-field { padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem; width: 100%; }
+        /* Style for the Contact Teacher link to look like a button */
+        .contact-btn { display: inline-flex; align-items: center; justify-content: center; background-color: #10b981; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; text-decoration: none; transition: background-color 0.2s; margin-top: 0.5rem; }
+        .contact-btn:hover { background-color: #059669; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            max-width: 90%;
+            width: 500px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        /* Styling for the welcome note box */
+        #welcome-note-text {
+            width: 100%;
+            min-height: 250px;
+            padding: 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            line-height: 1.5;
+            color: #1f2937; 
+            background-color: #f9fafb;
+            resize: none;
+        }
+        .copy-btn {
+            background-color: #ef4444; 
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .copy-btn:hover {
+            background-color: #dc2626;
+        }
+        
+        /* Loading Spinner for data readiness */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Specific styles for the Attendance Taker */
+        .attendance-row {
+            padding: 1rem 0;
+            border-bottom: 1px dashed #e5e7eb;
+        }
+        .attendance-row:last-child {
+            border-bottom: none;
+        }
+        .radio-label {
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px; /* Full rounded corners */
+            transition: background-color 0.15s ease-in-out;
+            font-weight: 600;
+            user-select: none;
+        }
+        input[type="radio"]:checked + .radio-label.present {
+            background-color: #10b981; /* Green */
+            color: white;
+            box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
+        }
+        input[type="radio"]:checked + .radio-label.absent {
+            background-color: #ef4444; /* Red */
+            color: white;
+            box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+        }
+        .radio-input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Header & Main Title -->
+    <header class="text-center mb-8 w-full max-w-4xl">
+        <h1 class="text-3xl font-extrabold text-gray-800">Intelligence Tuition Academy</h1>
+        <p class="text-xl font-semibold text-indigo-600">Attendance Portal</p>
+    </header>
+
+    <!-- Main Application Container -->
+    <div id="app-container" class="w-full max-w-4xl">
+        <div id="loading" class="text-center text-lg font-medium text-gray-600">Initializing Firebase and Auth...</div>
+        <div id="error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative my-4" role="alert">
+            <strong class="font-bold">Error:</strong>
+            <span class="block sm:inline" id="error-text"></span>
+        </div>
+        <div id="content" class="hidden">
+            <!-- Content will be rendered here based on user role -->
+        </div>
+    </div>
+    
+    <!-- Welcome Message Modal (Hidden by Default) -->
+    <div id="welcome-modal-overlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold text-indigo-700 mb-4">New <span id="welcome-role" class="font-bold"></span> Added!</h3>
+            <p class="text-gray-700 mb-3">
+                Copy the official welcome note below, which contains the login password, and send it to the new user.
+            </p>
+            
+            <textarea id="welcome-note-text" readonly class="font-mono text-base"></textarea>
+            
+            <div class="flex space-x-4 mt-6">
+                <button id="copy-credentials-btn" class="copy-btn flex-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M7 9a2 2 0 012-2h6a2 2 0 012 2v6a2 2 0 01-2 2H9a2 2 0 01-2-2V9z" />
+                      <path d="M5 3a2 2 0 00-2 2v6a2 2 0 002 2V5h2V3H5z" />
+                    </svg>
+                    Copy Credentials
+                </button>
+                <button id="close-welcome-modal" class="btn-primary flex-1">Done</button>
+            </div>
+
+            <p id="copy-status" class="text-center mt-3 text-sm font-semibold text-green-600 hidden">Copied to clipboard!</p>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, deleteDoc, onSnapshot, collection, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Admin Credentials (Hardcoded as requested)
+        const ADMIN_EMAIL = 'intelligencetvm@gmail.com';
+        const ADMIN_PASSWORD = 'itc2017@';
+
+        let app, db, auth;
+        let userId = null;
+        let userRole = null; // 'admin', 'teacher', or 'student'
+        let currentStudentClassId = null; // For student role
+        let currentTeacherName = null; // For teacher role
+        let teachers = [];
+        let students = [];
+        let timetable = []; // Each entry is now a single class on a specific date
+        let attendance = []; // Attendance records
+        let isDataReady = false; 
+
+        const loadingDiv = document.getElementById('loading');
+        const contentDiv = document.getElementById('content');
+        const errorDiv = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        
+        // Modal elements
+        const welcomeModalOverlay = document.getElementById('welcome-modal-overlay');
+        const closeWelcomeModalBtn = document.getElementById('close-welcome-modal');
+        const copyCredentialsBtn = document.getElementById('copy-credentials-btn');
+        const welcomeRole = document.getElementById('welcome-role');
+        const welcomeNoteTextarea = document.getElementById('welcome-note-text');
+        const copyStatus = document.getElementById('copy-status');
+
+
+        // --- Utility Functions ---
+
+        function displayError(message) {
+            errorText.textContent = message;
+            errorDiv.classList.remove('hidden');
+            loadingDiv.classList.add('hidden');
+        }
+
+        function hideError() {
+            errorDiv.classList.add('hidden');
+        }
+
+        function getCollectionPath(collectionName) {
+            return `/artifacts/${appId}/public/data/${collectionName}`;
+        }
+
+        // Custom confirmation dialog replacement
+        function customConfirm(message) {
+             const confirmation = window.prompt(message);
+             return confirmation?.toLowerCase() === 'yes';
+        }
+
+        // Function to format the welcome note text
+        function formatWelcomeNote(name, email, password) {
+            return `Greetings ${name},
+
+Welcome to Intelligence Tuition Academy.
+Your login credentials for the attendance portal are as follows:
+
+Name: ${name}
+Mail ID: ${email}
+Password: ${password}
+
+Thanks and regards,
+Intelligence Tuition Academy`;
+        }
+        
+        // Function to show the welcome message modal
+        function showWelcomeMessage(name, email, password, role) {
+            welcomeRole.textContent = role;
+            const formattedText = formatWelcomeNote(name, email, password);
+            welcomeNoteTextarea.value = formattedText;
+            welcomeModalOverlay.classList.remove('hidden');
+            copyStatus.classList.add('hidden'); 
+        }
+        
+        function hideWelcomeMessage() {
+            welcomeModalOverlay.classList.add('hidden');
+        }
+
+        // Copy to clipboard logic
+        function copyText() {
+            welcomeNoteTextarea.select();
+            welcomeNoteTextarea.setSelectionRange(0, 99999); 
+            document.execCommand('copy');
+            
+            copyStatus.classList.remove('hidden');
+            setTimeout(() => {
+                copyStatus.classList.add('hidden');
+            }, 3000);
+        }
+
+        /**
+         * Renders the timetable table.
+         * @param {Array} data - The timetable entries.
+         * @param {boolean} showFaculty - Include faculty column.
+         * @param {boolean} showAttendanceAction - Include 'Take Attendance' button column.
+         */
+        function renderTimetableTable(data, showFaculty = false, showAttendanceAction = false) {
+             if (data.length === 0) {
+                 return `<p class="px-6 py-4 text-center text-gray-500 italic bg-white">No classes scheduled for this period.</p>`;
+             }
+             
+             const facultyHeader = showFaculty ? '<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Faculty</th>' : '';
+             const actionHeader = showAttendanceAction ? '<th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Attendance</th>' : '';
+             
+             const rows = data.map(item => {
+                 const today = new Date().toISOString().split('T')[0];
+                 const isToday = item.date === today;
+                 const isAttendanceDone = attendance.some(a => a.timetableId === item.id);
+
+                 // Determine day name for display
+                 const dayName = new Date(item.date).toLocaleDateString('en-US', { weekday: 'short' });
+
+                 return `
+                    <tr class="${isToday ? 'bg-indigo-50 font-medium' : ''}">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm font-medium text-gray-900">${item.date}</div>
+                            <div class="text-xs ${isToday ? 'text-red-500' : 'text-indigo-500'}">${dayName}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.time}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${item.subject}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-indigo-600 font-semibold">${item.classId}</td>
+                        ${showFaculty ? `<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.faculty}</td>` : ''}
+                        ${showAttendanceAction ? `
+                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                                ${isAttendanceDone ? `
+                                    <span class="text-xs font-semibold text-green-600 bg-green-100 px-2 py-1 rounded-full">Completed</span>
+                                ` : (isToday ? `
+                                    <button data-id="${item.id}" data-classId="${item.classId}" data-subject="${item.subject}" data-date="${item.date}" data-time="${item.time}"
+                                        class="take-attendance-btn bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold py-1 px-3 rounded-full transition-colors">
+                                        Take Attendance
+                                    </button>
+                                ` : `
+                                    <span class="text-xs text-gray-400">Scheduled</span>
+                                `)}
+                            </td>
+                        ` : ''}
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                 <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date / Day</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subject</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class ID</th>
+                            ${facultyHeader}
+                            ${actionHeader}
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        ${rows}
+                    </tbody>
+                </table>
+            `;
+        }
+
+
+        // --- Firebase Setup ---
+
+        async function setupFirebase() {
+            try {
+                // setLogLevel('Debug'); // Uncomment for debugging
+
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                closeWelcomeModalBtn.addEventListener('click', hideWelcomeMessage);
+                copyCredentialsBtn.addEventListener('click', copyText);
+
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log('User authenticated. UID:', userId);
+                        setupDataListeners(); 
+                    } else {
+                        userId = null;
+                        renderLogin();
+                    }
+                });
+
+            } catch (e) {
+                console.error("Firebase setup failed:", e);
+                displayError(`Failed to initialize application: ${e.message}`);
+            }
+        }
+
+        // --- Data Listeners (Real-Time Updates) ---
+
+        function setupDataListeners() {
+            if (!db) return;
+
+            let readyCounter = 0; 
+            const checkReady = () => {
+                readyCounter++;
+                // Check if Teachers, Students, Timetable, and Attendance are loaded 
+                if (readyCounter >= 4 && !isDataReady) {
+                    isDataReady = true;
+                    console.log('--- CRITICAL DATA READY ---');
+                    renderLogin(); 
+                }
+            };
+
+            // 1. Teachers Listener
+            onSnapshot(collection(db, getCollectionPath('teachers')), (snapshot) => {
+                teachers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log(`[DATA] Loaded ${teachers.length} teachers.`);
+                checkReady();
+                
+                if (userRole === 'admin') renderAdminDashboard();
+                if (userRole === 'teacher') renderTeacherDashboard();
+            }, (error) => { console.error("Error fetching teachers:", error); });
+
+            // 2. Students Listener
+            onSnapshot(collection(db, getCollectionPath('students')), (snapshot) => {
+                students = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log(`[DATA] Loaded ${students.length} students.`);
+                checkReady();
+
+                if (userRole === 'admin') renderAdminDashboard();
+                if (userRole === 'student') renderStudentDashboard();
+            }, (error) => { console.error("Error fetching students:", error); });
+
+            // 3. Timetable Listener (Single-entry)
+            onSnapshot(collection(db, getCollectionPath('timetable')), (snapshot) => {
+                timetable = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Sort by date and time
+                timetable.sort((a, b) => {
+                    const dateA = new Date(a.date + 'T' + a.time);
+                    const dateB = new Date(b.date + 'T' + b.time);
+                    return dateA - dateB;
+                });
+                console.log(`[DATA] Loaded ${timetable.length} timetable entries.`);
+                checkReady();
+
+                if (userRole === 'admin') renderAdminDashboard();
+                if (userRole === 'teacher') renderTeacherDashboard();
+                if (userRole === 'student') renderStudentDashboard();
+            }, (error) => { console.error("Error fetching timetable:", error); });
+            
+            // 4. Attendance Listener
+            onSnapshot(collection(db, getCollectionPath('attendance')), (snapshot) => {
+                attendance = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log(`[DATA] Loaded ${attendance.length} attendance entries.`);
+                checkReady();
+                
+                if (userRole === 'admin') renderAdminDashboard();
+                if (userRole === 'teacher') renderTeacherDashboard(); 
+            }, (error) => { console.error("Error fetching attendance:", error); });
+        }
+
+        // --- Unified Login Handler and View ---
+
+        async function handleUnifiedLogin(event) {
+            event.preventDefault();
+
+            if (!isDataReady) {
+                return displayError('User data is still loading. Please wait a moment and try again.');
+            }
+
+            const role = document.getElementById('login-role').value; 
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value; 
+
+            userRole = null;
+            hideError();
+            let loginSuccess = false;
+            
+            console.log(`[LOGIN ATTEMPT] Role: ${role}, Email: ${email}`);
+
+            if (role === "") {
+                return displayError('Please select a valid role before attempting to log in.');
+            }
+            
+            const roleName = role.charAt(0).toUpperCase() + role.slice(1);
+
+
+            switch (role) {
+                case 'admin':
+                    if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+                        userRole = 'admin';
+                        loginSuccess = true;
+                        console.log('[LOGIN SUCCESS] Admin login successful.');
+                    }
+                    break;
+                case 'teacher':
+                    console.log(`[CHECK] Searching among ${teachers.length} teachers.`);
+                    const teacher = teachers.find(t => t.email === email && t.password === password);
+                    if (teacher) {
+                        userRole = 'teacher';
+                        currentTeacherName = teacher.name;
+                        loginSuccess = true;
+                        console.log(`[LOGIN SUCCESS] Teacher match found: ${teacher.name}`);
+                    }
+                    break;
+                case 'student':
+                    console.log(`[CHECK] Searching among ${students.length} students.`);
+                    const student = students.find(s => s.email === email && s.password === password);
+                    if (student) {
+                        userRole = 'student';
+                        currentStudentClassId = student.classId;
+                        loginSuccess = true;
+                        console.log(`[LOGIN SUCCESS] Student match found: ${student.name}`);
+                    }
+                    break;
+                default:
+                    displayError('An unexpected role selection error occurred.');
+                    return;
+            }
+
+            if (loginSuccess) {
+                document.getElementById('login-form').reset();
+                if (userRole === 'admin') return renderAdminDashboard();
+                if (userRole === 'teacher') return renderTeacherDashboard();
+                if (userRole === 'student') return renderStudentDashboard();
+            } else {
+                displayError(`Login failed for role: ${roleName}. Invalid Email or Password. Please verify your credentials for this specific role.`);
+                console.error(`[LOGIN FAILURE] Credentials did not match any stored user for role: ${roleName}`);
+            }
+        }
+
+        function handleLogout() {
+            userRole = null;
+            currentStudentClassId = null;
+            currentTeacherName = null;
+            contentDiv.innerHTML = '';
+            renderLogin();
+        }
+        
+        // --- Admin Dashboard (CRUD Operations) ---
+
+        function renderAdminDashboard() {
+            hideError();
+            contentDiv.innerHTML = `
+                <button id="logout-btn" class="absolute top-4 right-4 bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-full text-sm">Logout</button>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 space-y-6">
+                        <h2 class="text-2xl font-bold text-indigo-700">Admin Controls</h2>
+                        ${renderAddTeacherForm()}
+                        ${renderAddStudentForm()}
+                        ${renderAddSingleClassForm()}
+                    </div>
+                    <div class="lg:col-span-2 space-y-6">
+                        <h2 class="text-2xl font-bold text-gray-700">User Management & Timetable</h2>
+                        ${renderTeacherList()}
+                        ${renderStudentList()}
+                        ${renderTimetableList()}
+                        ${renderAttendanceRecords()} 
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+            document.getElementById('add-teacher-form').addEventListener('submit', handleAddTeacher);
+            document.getElementById('add-student-form').addEventListener('submit', handleAddStudent);
+            
+            // New Single Class Form Listeners
+            document.getElementById('add-class-form').addEventListener('submit', handleAddSingleClass);
+            document.getElementById('tt-faculty').addEventListener('change', updateSubjectOptions);
+            updateSubjectOptions(); // Initial call to set up the subject field visibility
+        }
+        
+        function renderAttendanceRecords() {
+            // Sort attendance records by date (most recent first)
+            const sortedAttendance = [...attendance].sort((a, b) => new Date(b.date + 'T' + b.time) - new Date(a.date + 'T' + a.time));
+
+            const listItems = sortedAttendance.map(a => `
+                <li class="flex justify-between items-center p-3 border-b border-gray-100 last:border-b-0">
+                    <div class="flex-grow">
+                        <p class="font-semibold text-gray-800">${a.studentName} (${a.classId})</p>
+                        <p class="text-sm text-gray-600">${a.subject} on ${a.date} by ${a.facultyName}</p>
+                    </div>
+                    <span class="px-3 py-1 text-xs font-bold rounded-full 
+                        ${a.status === 'Present' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                        ${a.status}
+                    </span>
+                </li>
+            `).join('');
+
+            return `
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">Attendance Records (${attendance.length})</h3>
+                    <ul id="attendance-list" class="divide-y divide-gray-200">
+                        ${attendance.length > 0 ? listItems : '<li class="text-gray-500 italic p-3">No attendance records yet.</li>'}
+                    </ul>
+                    <p class="text-xs text-gray-500 mt-4">*This shows all submitted attendance records.</p>
+                </div>
+            `;
+        }
+        
+        function renderAddTeacherForm() {
+            return `
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-indigo-700">Add New Teacher</h3>
+                    <form id="add-teacher-form" class="space-y-3">
+                        <input type="text" id="teacher-name" placeholder="Teacher Name (e.g., Jane Doe)" required class="input-field">
+                        <input type="email" id="teacher-email" placeholder="Email (must be unique)" required class="input-field">
+                        <input type="text" id="teacher-password" placeholder="Password (e.g., T-1234)" required class="input-field">
+                        <input type="text" id="teacher-subject1" placeholder="Subject 1 (e.g., Mathematics)" required class="input-field">
+                        <input type="text" id="teacher-subject2" placeholder="Subject 2 (Optional)" class="input-field">
+                        <button type="submit" class="btn-primary w-full">Add Teacher</button>
+                    </form>
+                </div>
+            `;
+        }
+
+        function renderAddStudentForm() {
+            const classIds = Array.from(new Set(students.map(s => s.classId))).sort();
+            const classOptions = classIds.map(id => `<option value="${id}">${id}</option>`).join('');
+
+            return `
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-indigo-700">Add New Student</h3>
+                    <form id="add-student-form" class="space-y-3">
+                        <input type="text" id="student-name" placeholder="Student Name (e.g., John Smith)" required class="input-field">
+                        <input type="email" id="student-email" placeholder="Email (must be unique)" required class="input-field">
+                        <input type="text" id="student-password" placeholder="Password (e.g., S-1234)" required class="input-field">
+                        <select id="student-classId" required class="input-field">
+                            <option value="">Select or Type Class ID</option>
+                            ${classOptions}
+                        </select>
+                        <input type="text" id="student-classId-custom" placeholder="New Class ID (If not in list)" class="input-field mt-1">
+                        <button type="submit" class="btn-primary w-full">Add Student</button>
+                    </form>
+                </div>
+            `;
+        }
+        
+        function renderAddSingleClassForm() {
+             const teacherOptions = teachers.map(t => `<option value="${t.name}" data-subject1="${t.subject1}" data-subject2="${t.subject2 || ''}">${t.name}</option>`).join('');
+             const today = new Date().toISOString().split('T')[0];
+
+             return `
+                 <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-indigo-700">Schedule a Single Class</h3>
+                    <form id="add-class-form" class="space-y-3">
+                        <select id="tt-faculty" required class="input-field">
+                            <option value="">Select Faculty</option>
+                            ${teacherOptions}
+                        </select>
+                        
+                        <!-- Dynamic Subject Dropdown -->
+                        <select id="tt-subject" required class="input-field hidden">
+                            <option value="">Select Subject</option>
+                        </select>
+
+                        <input type="text" id="tt-classId" placeholder="Class ID (e.g., 10-A)" required class="input-field">
+                        <input type="date" id="tt-date" value="${today}" min="${today}" required class="input-field">
+                        <input type="time" id="tt-time" value="10:00" required class="input-field">
+                        
+                        <button type="submit" class="btn-primary w-full">Add Class to Timetable</button>
+                    </form>
+                </div>
+             `;
+        }
+
+        function renderTeacherList() {
+            const listItems = teachers.map(t => `
+                <li class="flex justify-between items-center p-3 border-b border-gray-100 last:border-b-0">
+                    <div>
+                        <p class="font-semibold text-gray-800">${t.name}</p>
+                        <p class="text-sm text-gray-500">
+                            ${t.subject1} ${t.subject2 ? ` & ${t.subject2}` : ''} | ${t.email}
+                        </p>
+                    </div>
+                    <button data-id="${t.id}" data-name="${t.name}" data-role="Teacher" class="delete-user-btn bg-red-100 text-red-600 hover:bg-red-200 text-xs font-semibold py-1 px-3 rounded-full transition-colors">
+                        Delete
+                    </button>
+                </li>
+            `).join('');
+
+            return `
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">Teachers (${teachers.length})</h3>
+                    <ul id="teacher-list" class="divide-y divide-gray-200">
+                        ${teachers.length > 0 ? listItems : '<li class="text-gray-500 italic p-3">No teachers added yet.</li>'}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function renderStudentList() {
+            const listItems = students.map(s => `
+                <li class="flex justify-between items-center p-3 border-b border-gray-100 last:border-b-0">
+                    <div>
+                        <p class="font-semibold text-gray-800">${s.name}</p>
+                        <p class="text-sm text-gray-500">
+                            Class ID: <span class="font-medium text-indigo-500">${s.classId}</span> | ${s.email}
+                        </p>
+                    </div>
+                    <button data-id="${s.id}" data-name="${s.name}" data-role="Student" class="delete-user-btn bg-red-100 text-red-600 hover:bg-red-200 text-xs font-semibold py-1 px-3 rounded-full transition-colors">
+                        Delete
+                    </button>
+                </li>
+            `).join('');
+
+            return `
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">Students (${students.length})</h3>
+                    <ul id="student-list" class="divide-y divide-gray-200">
+                        ${students.length > 0 ? listItems : '<li class="text-gray-500 italic p-3">No students added yet.</li>'}
+                    </ul>
+                </div>
+            `;
+        }
+        
+        function renderTimetableList() {
+             // Filter out past classes for a cleaner view
+             const today = new Date().toISOString().split('T')[0];
+             const futureTimetable = timetable.filter(t => t.date >= today);
+
+             const listHtml = futureTimetable.length > 0 ? `
+                 <div class="overflow-x-auto">
+                     ${renderTimetableTable(futureTimetable, true, false)}
+                 </div>
+             ` : '<p class="text-gray-500 italic p-3">No upcoming classes scheduled.</p>';
+
+             return `
+                 <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">Upcoming Timetable (${futureTimetable.length})</h3>
+                    ${listHtml}
+                    <!-- Attach deletion listeners here after list is rendered -->
+                    <div id="timetable-actions" class="mt-4">
+                        ${futureTimetable.map(item => `
+                            <button data-id="${item.id}" data-type="Timetable" data-name="${item.subject} (${item.classId})" class="delete-timetable-btn bg-red-100 text-red-600 hover:bg-red-200 text-xs font-semibold py-1 px-3 rounded-full m-1 transition-colors">
+                                Delete ${item.date.substring(5)} - ${item.time}
+                            </button>
+                        `).join('')}
+                    </div>
+                 </div>
+             `;
+        }
+        
+        // --- Form Submission Handlers ---
+        
+        async function handleAddTeacher(event) {
+            event.preventDefault();
+            const name = document.getElementById('teacher-name').value;
+            const email = document.getElementById('teacher-email').value.trim();
+            const password = document.getElementById('teacher-password').value;
+            const subject1 = document.getElementById('teacher-subject1').value;
+            const subject2 = document.getElementById('teacher-subject2').value || null;
+
+            if (teachers.some(t => t.email === email)) {
+                return displayError('A teacher with this email already exists.');
+            }
+
+            try {
+                await addDoc(collection(db, getCollectionPath('teachers')), {
+                    name, email, password, subject1, subject2, createdAt: new Date().toISOString()
+                });
+                document.getElementById('add-teacher-form').reset();
+                showWelcomeMessage(name, email, password, 'Teacher');
+            } catch (e) {
+                displayError(`Failed to add teacher: ${e.message}`);
+            }
+        }
+
+        async function handleAddStudent(event) {
+            event.preventDefault();
+            const name = document.getElementById('student-name').value;
+            const email = document.getElementById('student-email').value.trim();
+            const password = document.getElementById('student-password').value;
+            const selectedClassId = document.getElementById('student-classId').value;
+            const customClassId = document.getElementById('student-classId-custom').value.trim();
+            
+            const classId = customClassId || selectedClassId;
+
+            if (!classId) {
+                return displayError('Please select or enter a Class ID.');
+            }
+
+            if (students.some(s => s.email === email)) {
+                return displayError('A student with this email already exists.');
+            }
+
+            try {
+                await addDoc(collection(db, getCollectionPath('students')), {
+                    name, email, password, classId, createdAt: new Date().toISOString()
+                });
+                document.getElementById('add-student-form').reset();
+                showWelcomeMessage(name, email, password, 'Student');
+            } catch (e) {
+                displayError(`Failed to add student: ${e.message}`);
+            }
+        }
+        
+        function updateSubjectOptions() {
+            const facultySelect = document.getElementById('tt-faculty');
+            const subjectSelect = document.getElementById('tt-subject');
+            
+            // Clear previous options
+            subjectSelect.innerHTML = '<option value="">Select Subject</option>';
+            subjectSelect.classList.add('hidden'); 
+            
+            const selectedOption = facultySelect.options[facultySelect.selectedIndex];
+            
+            if (selectedOption && selectedOption.value) {
+                const subject1 = selectedOption.dataset.subject1;
+                const subject2 = selectedOption.dataset.subject2;
+
+                if (subject1) {
+                    subjectSelect.innerHTML += `<option value="${subject1}">${subject1}</option>`;
+                }
+                if (subject2) {
+                    subjectSelect.innerHTML += `<option value="${subject2}">${subject2}</option>`;
+                }
+
+                if (subject1 || subject2) {
+                     subjectSelect.classList.remove('hidden'); 
+                }
+            }
+        }
+
+        async function handleAddSingleClass(event) {
+            event.preventDefault();
+            const faculty = document.getElementById('tt-faculty').value;
+            const subject = document.getElementById('tt-subject').value;
+            const classId = document.getElementById('tt-classId').value;
+            const date = document.getElementById('tt-date').value;
+            const time = document.getElementById('tt-time').value;
+
+            if (!faculty || !subject || !classId || !date || !time) {
+                return displayError('All class schedule fields must be filled out.');
+            }
+
+            try {
+                await addDoc(collection(db, getCollectionPath('timetable')), {
+                    faculty, subject, classId, date, time, createdAt: new Date().toISOString()
+                });
+                document.getElementById('add-class-form').reset();
+                document.getElementById('tt-date').value = new Date().toISOString().split('T')[0]; // Reset date to today
+                document.getElementById('tt-time').value = '10:00'; // Reset time
+                updateSubjectOptions();
+                alert('Class scheduled successfully!'); // Using alert here for simplicity in a non-critical success message.
+            } catch (e) {
+                displayError(`Failed to schedule class: ${e.message}`);
+            }
+        }
+
+        // --- Deletion Logic for Admin ---
+
+        function handleDeletionListeners() {
+            // Delete Teacher/Student
+            document.querySelectorAll('.delete-user-btn').forEach(button => {
+                button.addEventListener('click', async (e) => {
+                    const { id, name, role } = e.target.dataset;
+                    if (customConfirm(`Are you sure you want to permanently delete the ${role} user: ${name}? Type 'yes' to confirm.`)) {
+                        try {
+                            await deleteDoc(doc(db, getCollectionPath(role.toLowerCase() + 's'), id));
+                            alert(`${role} ${name} successfully deleted.`);
+                        } catch (e) {
+                            displayError(`Failed to delete ${role}: ${e.message}`);
+                        }
+                    }
+                });
+            });
+
+            // Delete Timetable Entry
+            document.querySelectorAll('.delete-timetable-btn').forEach(button => {
+                button.addEventListener('click', async (e) => {
+                    const { id, name } = e.target.dataset;
+                    if (customConfirm(`Are you sure you want to delete the scheduled class: ${name}? Type 'yes' to confirm.`)) {
+                        try {
+                            await deleteDoc(doc(db, getCollectionPath('timetable'), id));
+                            alert(`Class ${name} successfully deleted.`);
+                            // Optional: Delete related attendance records if necessary (complex, avoiding for now)
+                        } catch (e) {
+                            displayError(`Failed to delete class: ${e.message}`);
+                        }
+                    }
+                });
+            });
+        }
+        
+        // Use a MutationObserver to ensure deletion listeners are attached after the DOM updates
+        const observer = new MutationObserver((mutationsList, observer) => {
+            if (userRole === 'admin' && contentDiv.querySelector('#teacher-list')) {
+                handleDeletionListeners();
+            }
+        });
+        
+        observer.observe(contentDiv, { childList: true, subtree: true });
+
+
+        // --- Teacher Dashboard ---
+        
+        function renderTeacherDashboard() {
+            hideError();
+            const teacherDetails = teachers.find(t => t.name === currentTeacherName);
+            const teacherEmail = teacherDetails ? teacherDetails.email : 'N/A';
+            const classesTaught = Array.from(new Set(timetable.filter(t => t.faculty === currentTeacherName).map(t => t.classId)));
+            const subjectsTaught = [teacherDetails.subject1, teacherDetails.subject2].filter(s => s).join(' & ') || 'N/A';
+
+            const teacherTimetable = timetable.filter(t => t.faculty === currentTeacherName);
+            
+            const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+            const upcomingTimetable = teacherTimetable.filter(t => t.date >= today);
+            const todayDateFormatted = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' });
+
+            contentDiv.innerHTML = `
+                <button id="logout-btn" class="absolute top-4 right-4 bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-full text-sm">Logout</button>
+                <div class="card max-w-4xl mx-auto space-y-8">
+                    <h2 class="text-3xl font-bold text-indigo-700">Welcome, ${currentTeacherName}!</h2>
+                    <div class="p-6 bg-indigo-50 rounded-lg shadow-inner">
+                        <h3 class="text-xl font-semibold mb-3 text-indigo-800">Your Classes & Subjects</h3>
+                        <p class="text-lg text-gray-700">Subjects:
+                            <span class="font-bold text-indigo-600">${subjectsTaught}</span>
+                        </p>
+                        <p class="text-md text-gray-700 mt-2">Classes Taught:
+                            <span class="font-semibold text-indigo-600">${classesTaught.join(', ') || 'N/A'}</span>
+                        </p>
+                        <p class="text-sm text-gray-500 mt-2">Your login email: ${teacherEmail}</p>
+                    </div>
+
+                    <!-- Timetable Section (Only upcoming classes) -->
+                    <div>
+                        <h3 id="timetable-title" class="text-2xl font-semibold text-gray-700">Upcoming Classes (${upcomingTimetable.length})</h3>
+                        <p class="text-sm text-gray-500 mb-4">You can only take attendance for classes scheduled for today.</p>
+                        
+                        <div id="upcoming-timetable-view" class="overflow-x-auto rounded-lg border border-gray-200">
+                            ${renderTimetableTable(upcomingTimetable, false, true)}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+            
+            // Listener for 'Take Attendance' button clicks
+            document.querySelectorAll('.take-attendance-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const { classid, subject, date, time, id } = e.target.dataset;
+                    renderAttendanceTaker(classid, subject, date, time, id);
+                });
+            });
+        }
+        
+        // --- NEW: Attendance Taker View & Logic ---
+        function renderAttendanceTaker(classId, subject, date, time, timetableId) {
+            hideError();
+            
+            // Filter students by classId
+            const classStudents = students.filter(s => s.classId === classId);
+            const isAttendanceTaken = attendance.some(a => a.timetableId === timetableId);
+
+            contentDiv.innerHTML = `
+                <div class="card max-w-2xl mx-auto space-y-6">
+                    <button id="back-to-teacher-dashboard" class="text-indigo-600 hover:text-indigo-800 font-semibold mb-4 flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                          <path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        Back to Dashboard
+                    </button>
+                    
+                    <h2 class="text-3xl font-bold text-indigo-700">Attendance for ${subject}</h2>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-lg font-medium text-gray-700">Class: <span class="font-bold text-indigo-600">${classId}</span></p>
+                        <p class="text-sm text-gray-500">Date: ${date} | Time: ${time}</p>
+                        <p class="text-sm text-gray-500">Teacher: ${currentTeacherName}</p>
+                    </div>
+
+                    ${isAttendanceTaken ? `
+                        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg text-center font-semibold text-lg">
+                            Attendance has already been submitted for this class.
+                        </div>
+                    ` : `
+                        <form id="attendance-form" data-class-id="${classId}" data-subject="${subject}" data-date="${date}" data-time="${time}" data-timetable-id="${timetableId}" data-faculty-name="${currentTeacherName}" class="space-y-4">
+                            <div class="bg-white border border-gray-200 rounded-lg p-4 divide-y divide-gray-100">
+                                ${classStudents.length > 0 ? classStudents.map(student => `
+                                    <div class="attendance-row flex justify-between items-center">
+                                        <p class="text-lg font-medium text-gray-800">${student.name}</p>
+                                        <div class="flex space-x-2">
+                                            <!-- Present -->
+                                            <input type="radio" id="present-${student.id}" name="student-${student.id}" value="Present" class="radio-input" required>
+                                            <label for="present-${student.id}" class="radio-label present text-green-600 hover:bg-green-50">Present</label>
+                                            
+                                            <!-- Absent -->
+                                            <input type="radio" id="absent-${student.id}" name="student-${student.id}" value="Absent" class="radio-input">
+                                            <label for="absent-${student.id}" class="radio-label absent text-red-600 hover:bg-red-50">Absent</label>
+                                        </div>
+                                    </div>
+                                `).join('') : `
+                                    <p class="text-center text-gray-500 italic py-4">No students found in class ${classId}.</p>
+                                `}
+                            </div>
+                            
+                            <button type="submit" ${classStudents.length === 0 ? 'disabled' : ''} class="btn-primary w-full text-lg">
+                                Submit Attendance
+                            </button>
+                        </form>
+                    `}
+                </div>
+            `;
+            
+            document.getElementById('back-to-teacher-dashboard').addEventListener('click', renderTeacherDashboard);
+            if (!isAttendanceTaken && classStudents.length > 0) {
+                 document.getElementById('attendance-form').addEventListener('submit', handleSubmitAttendance);
+            }
+        }
+        
+        async function handleSubmitAttendance(event) {
+            event.preventDefault();
+            const form = event.target;
+            const { classId, subject, date, time, timetableId, facultyName } = form.dataset;
+            const studentIds = students.filter(s => s.classId === classId).map(s => s.id);
+            const attendanceBatch = [];
+
+            for (const studentId of studentIds) {
+                const statusInput = form.elements[`student-${studentId}`];
+                if (!statusInput || !statusInput.value) {
+                    return displayError(`Attendance is missing for a student. Please mark all students as Present or Absent.`);
+                }
+                
+                const student = students.find(s => s.id === studentId);
+                
+                attendanceBatch.push({
+                    studentId,
+                    studentName: student.name,
+                    classId,
+                    subject,
+                    date,
+                    time,
+                    timetableId,
+                    facultyName,
+                    status: statusInput.value,
+                    timestamp: new Date().toISOString()
+                });
+            }
+
+            if (attendanceBatch.length === 0) {
+                 return displayError('No students to mark attendance for.');
+            }
+
+            try {
+                // Add all records in a loop (Firestore doesn't have true batch writes for new documents easily in JS SDK V9, but looping is reliable)
+                for (const record of attendanceBatch) {
+                    await addDoc(collection(db, getCollectionPath('attendance')), record);
+                }
+                alert('Attendance submitted successfully!');
+                renderTeacherDashboard(); // Go back to dashboard
+            } catch (e) {
+                 displayError(`Failed to submit attendance: ${e.message}`);
+            }
+        }
+
+        // --- Student Dashboard ---
+
+        function renderStudentDashboard() {
+            hideError();
+            const studentDetails = students.find(s => s.classId === currentStudentClassId && s.email === document.getElementById('login-email').value.trim());
+            const studentName = studentDetails ? studentDetails.name : 'Student';
+            const studentEmail = studentDetails ? studentDetails.email : 'N/A';
+            
+            // Filter timetable for this student's class
+            const studentTimetable = timetable.filter(t => t.classId === currentStudentClassId);
+
+            // Filter attendance records for this student
+            const studentAttendance = attendance.filter(a => a.studentId === studentDetails.id);
+
+            const attendanceItems = studentAttendance.map(a => `
+                <li class="flex justify-between items-center p-3 border-b border-gray-100 last:border-b-0">
+                    <div>
+                        <p class="font-semibold text-gray-800">${a.subject} on ${a.date}</p>
+                        <p class="text-sm text-gray-500">Time: ${a.time} | Faculty: ${a.facultyName}</p>
+                    </div>
+                    <span class="px-3 py-1 text-xs font-bold rounded-full 
+                        ${a.status === 'Present' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                        ${a.status}
+                    </span>
+                </li>
+            `).join('');
+
+
+            contentDiv.innerHTML = `
+                <button id="logout-btn" class="absolute top-4 right-4 bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-full text-sm">Logout</button>
+                <div class="card max-w-4xl mx-auto space-y-8">
+                    <h2 class="text-3xl font-bold text-indigo-700">Welcome, ${studentName}!</h2>
+                    <div class="p-6 bg-indigo-50 rounded-lg shadow-inner">
+                        <h3 class="text-xl font-semibold mb-3 text-indigo-800">Your Class Details</h3>
+                        <p class="text-lg text-gray-700">Class ID: <span class="font-bold text-indigo-600">${currentStudentClassId}</span></p>
+                        <p class="text-sm text-gray-500 mt-2">Your login email: ${studentEmail}</p>
+                    </div>
+
+                    <!-- Timetable Section -->
+                    <div>
+                        <h3 class="text-2xl font-semibold text-gray-700 mb-4">Your Timetable (${studentTimetable.length})</h3>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200">
+                            ${renderTimetableTable(studentTimetable, true, false)}
+                        </div>
+                    </div>
+
+                    <!-- Attendance History -->
+                    <div>
+                        <h3 class="text-2xl font-semibold text-gray-700 mb-4">Your Attendance History (${studentAttendance.length})</h3>
+                        <ul class="bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
+                            ${studentAttendance.length > 0 ? attendanceItems : '<li class="text-gray-500 italic p-3 text-center">No attendance records found yet.</li>'}
+                        </ul>
+                    </div>
+                </div>
+            `;
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+        }
+
+        // --- Initial Login View ---
+
+        function renderLogin() {
+            loadingDiv.classList.add('hidden');
+            contentDiv.classList.remove('hidden');
+
+            contentDiv.innerHTML = `
+                <div class="card max-w-md mx-auto">
+                    <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">Portal Login</h2>
+                    <form id="login-form" class="space-y-4">
+                        <select id="login-role" required class="input-field text-gray-500 font-medium">
+                            <option value="">Select Role</option>
+                            <option value="admin">Administrator</option>
+                            <option value="teacher">Teacher</option>
+                            <option value="student">Student</option>
+                        </select>
+                        <input type="email" id="login-email" placeholder="Email ID" required class="input-field">
+                        <input type="password" id="login-password" placeholder="Password" required class="input-field">
+                        <button type="submit" class="btn-primary w-full text-lg">Login to Portal</button>
+                    </form>
+                    
+                    <div class="mt-6 p-4 bg-yellow-50 rounded-lg text-sm text-gray-700">
+                        <p class="font-semibold mb-2 text-yellow-800">Demo Credentials:</p>
+                        <p><strong>Admin:</strong> intelligencetvm@gmail.com / itc2017@</p>
+                        <p class="mt-2">For Teacher/Student: You must first add a user via the Admin dashboard and use the credentials provided in the welcome note.</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('login-form').addEventListener('submit', handleUnifiedLogin);
+        }
+
+        // --- Initialize App ---
+        setupFirebase(); 
+    </script>
+</body>
+</html>
